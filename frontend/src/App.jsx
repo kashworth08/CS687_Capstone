@@ -41,7 +41,86 @@ function App() {
       }
     );
 
-    setBackendMessage("Step 3: Backend responded!");
+    const profileResponse = await fetch(
+      "https://redesigned-telegram-v6grgpw5vp9x2xxwq-8000.app.github.dev/me",
+      {
+        headers: {
+          Authorization: `Bearer ${tokenResponse.accessToken}`,
+        },
+      }
+    );
+
+    const profile = await profileResponse.json();
+
+    if (!profileResponse.ok) {
+      throw new Error(profile.detail || "Profile lookup failed.");
+    }
+
+    setBackendMessage(
+      `Profile loaded! ${profile.first_name} ${profile.last_name} | Role: ${profile.role}`
+    );
+
+    console.log("My Profile:", profile);
+
+    const hrResponse = await fetch(
+      "https://redesigned-telegram-v6grgpw5vp9x2xxwq-8000.app.github.dev/hr-representatives",
+     {
+      headers: {
+        Authorization: `Bearer ${tokenResponse.accessToken}`,
+      },
+     }
+    );
+
+    const representatives = await hrResponse.json();
+
+    if (!hrResponse.ok) {
+      throw new Error(representatives.detail || "HR Representative lookup failed.");
+    }
+
+    console.log("HR Representatives:", representatives);
+
+    const companyResponse = await fetch(
+      "https://redesigned-telegram-v6grgpw5vp9x2xxwq-8000.app.github.dev/companies",
+     {
+      headers: {
+        Authorization: `Bearer ${tokenResponse.accessToken}`,
+      },
+     }
+    );
+
+    const companies = await companyResponse.json();
+
+    if (!companyResponse.ok) {
+      throw new Error(companies.detail || "Company lookup failed.");
+    }
+
+    console.log("Companies:", companies);
+
+    const myCompanyResponse = await fetch(
+      "https://redesigned-telegram-v6grgpw5vp9x2xxwq-8000.app.github.dev/my-company",
+     {
+      headers: {
+        Authorization: `Bearer ${tokenResponse.accessToken}`,
+      },
+     }
+    );
+
+    const myCompany = await myCompanyResponse.json();
+
+    console.log("My Company:", myCompany);
+
+    const employeeResponse = await fetch(
+      "https://redesigned-telegram-v6grgpw5vp9x2xxwq-8000.app.github.dev/my-company/employees",
+      {
+        headers: {
+          Authorization: `Bearer ${tokenResponse.accessToken}`,
+        },
+      }
+    );
+    
+    const employees = await employeeResponse.json();
+
+    console.log("Company Employees:", employees)
 
     const data = await response.json();
 
@@ -50,7 +129,7 @@ function App() {
     }
 
     setBackendMessage(
-      `${data.message} Role: ${data.role}`
+      `Profile loaded! ${profile.first_name} ${profile.last_name} | Role: ${profile.role}`
     );
 
   } catch (error) {
