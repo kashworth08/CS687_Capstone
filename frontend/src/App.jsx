@@ -22,20 +22,26 @@ function App() {
   };
 
   const testBackend = async () => {
-    try {
-      const tokenResponse = await instance.acquireTokenSilent({
-        scopes: apiRequest.scopes,
-        account: accounts[0],
-      });
+  try {
+    setBackendMessage("Step 1: Requesting Microsoft token...");
 
-  const response = await fetch(
-    "https://redesigned-telegram-v6grgpw5vp9x2xxwq-8000.app.github.dev/protected",
-    {
-      headers: {
-        Authorization: `Bearer ${tokenResponse.accessToken}`,
-      },
-    }
-  );
+    const tokenResponse = await instance.acquireTokenSilent({
+      scopes: apiRequest.scopes,
+      account: accounts[0],
+    });
+
+    setBackendMessage("Step 2: Microsoft token acquired!");
+
+    const response = await fetch(
+      "https://redesigned-telegram-v6grgpw5vp9x2xxwq-8000.app.github.dev/protected",
+      {
+        headers: {
+          Authorization: `Bearer ${tokenResponse.accessToken}`,
+        },
+      }
+    );
+
+    setBackendMessage("Step 3: Backend responded!");
 
     const data = await response.json();
 
@@ -44,13 +50,14 @@ function App() {
     }
 
     setBackendMessage(
-      `Backend verified your identity: ${data.name || data.email || "Microsoft user"}`
+      `${data.message} Role: ${data.role}`
     );
+
   } catch (error) {
-    console.error(error);
+    console.error("Backend test error:", error);
     setBackendMessage(`Error: ${error.message}`);
   }
-}; 
+};
 
   return (
     <main className = "app">

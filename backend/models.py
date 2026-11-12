@@ -10,7 +10,7 @@ from sqlalchemy import(
     UniqueConstraint
 )
 from sqlalchemy.orm import relationship
-from backend.database import Base
+from database import Base
 
 # 1. Client companies
 class Company(Base):
@@ -44,6 +44,7 @@ class User(Base):
 
     id = Column(Integer, primary_key = True, index = True)
     email = Column(String(255), unique = True, nullable = False, index = True)
+    microsoft_id = Column(String(255), unique = True, nullable = True, index = True)
     first_name = Column(String(100), nullable = False)
     last_name = Column(String(100), nullable = False)
     role = Column(String(50), nullable = False)
