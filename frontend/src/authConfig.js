@@ -26,5 +26,8 @@ export const msalConfig = {
 };
 
 export const loginRequest = {
-    scopes: ["openid", "profile", "email"],
+    scopes: ["openid", 
+        "profile", 
+        "email",
+        "api://8989d510-753a-484e-aace-b9094acf917a/access_as_user"],
 };

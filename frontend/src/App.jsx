@@ -1,9 +1,17 @@
 import {useMsal, useIsAuthenticated} from "@azure/msal-react";
 import {loginRequest} from "./authConfig";
+import {useState} from "react";
+
+const apiRequest = {
+  scopes: [
+    "api://8989d510-753a-484e-aace-b9094acf917a/access_as_user"
+  ],
+};
 
 function App() {
-  const {instance} = useMsal();
+  const {instance, accounts} = useMsal();
   const isAuthenticated = useIsAuthenticated();
+  const [backendMessage, setBackendMessage] = useState("");
 
   const handleLogin = () => {
     instance.loginRedirect(loginRequest);
@@ -12,6 +20,37 @@ function App() {
   const handleLogout = () => {
     instance.logoutRedirect();
   };
+
+  const testBackend = async () => {
+    try {
+      const tokenResponse = await instance.acquireTokenSilent({
+        scopes: apiRequest.scopes,
+        account: accounts[0],
+      });
+
+  const response = await fetch(
+    "https://redesigned-telegram-v6grgpw5vp9x2xxwq-8000.app.github.dev/protected",
+    {
+      headers: {
+        Authorization: `Bearer ${tokenResponse.accessToken}`,
+      },
+    }
+  );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.detail || "Backend authentication failed.");
+    }
+
+    setBackendMessage(
+      `Backend verified your identity: ${data.name || data.email || "Microsoft user"}`
+    );
+  } catch (error) {
+    console.error(error);
+    setBackendMessage(`Error: ${error.message}`);
+  }
+}; 
 
   return (
     <main className = "app">
@@ -28,11 +67,18 @@ function App() {
         {isAuthenticated ? (
           <>
             <h2>
-              Welcome
+              Welcome, {accounts[0]?.name || "User"}!
             </h2>
+            <p>
+              Email: {accounts[0]?.username}
+            </p>
             <p>
               You are successfully signed in with Microsoft.
             </p>
+            <button onClick = {testBackend}>
+              Test Backend Connection
+            </button>
+            {backendMessage && <p>{backendMessage}</p>}
             <button onClick = {handleLogout}>
               Sign Out
             </button>
