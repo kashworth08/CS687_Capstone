@@ -1,10 +1,10 @@
 from fastapi import FastAPI, Depends
-from auth import verify_microsoft_token
+from backend.auth import verify_microsoft_token
 from fastapi.middleware.cors import CORSMiddleware
 
 from sqlalchemy.orm import Session
-from database import get_db
-from models import User
+from backend.database import get_db
+from backend.models import User
 
 app = FastAPI(
     title = "HR Management System API",

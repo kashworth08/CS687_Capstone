@@ -10,7 +10,7 @@ from sqlalchemy import(
     UniqueConstraint
 )
 from sqlalchemy.orm import relationship
-from database import Base
+from backend.database import Base
 
 # 1. Client companies
 class Company(Base):
