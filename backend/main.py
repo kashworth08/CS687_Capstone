@@ -1,17 +1,23 @@
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Form
 from backend.auth import verify_microsoft_token
 from fastapi.middleware.cors import CORSMiddleware
 
 from sqlalchemy.orm import Session
 from backend.database import get_db
-from backend.models import User, Company, Employee
+from backend.models import User, Company, Employee, Policy, PolicyAssignment, PolicyAcknowledgment
 from backend.permissions import get_current_user, require_roles, HR_ADMIN, HR_REP, BUSINESS_MANAGER
+from pathlib import Path
+from uuid import uuid4
+from datetime import datetime,timezone
 
 app = FastAPI(
     title = "HR Management System API",
     description = "Backend API for managing HR consulting clients and employees.",
     version = "1.0.0"
 )
+
+UPLOAD_DIR = Path("uploads/policies")
+UPLOAD_DIR.mkdir(parents = True, exist_ok = True)
 
 app.add_middleware(
     CORSMiddleware,
@@ -228,3 +234,149 @@ def get_my_company_employees(
         }
         for employee in employees
     ]
+
+@app.post("/policies")
+def create_policy(
+    name: str = Form(...),
+    version: str = Form(...),
+    company_id: int | None = Form(None),
+    description: str | None = Form(None),
+    pdf_file: UploadFile = File(...),
+    current_user: User = Depends(
+        require_roles(HR_ADMIN, HR_REP, BUSINESS_MANAGER)
+    ),
+    db: Session = Depends(get_db)
+):
+    if current_user.role == BUSINESS_MANAGER:
+        manager = db.query(Employee).filter(
+            Employee.user_id == current_user.id,
+            Employee.is_active == True
+        ).first()
+
+        if not manager:
+            raise HTTPException(
+                status_code = 404,
+                detail = "No active employee record is linked to this account."
+            )
+
+        company_id = manager.company_id
+
+    if not company_id:
+        raise HTTPException(
+            status_code = 400,
+            detail = "A company must be selected."
+        )
+
+    company = db.query(Company).filter(
+        Company.id == company_id,
+        Company.is_active == True
+    ).first()
+
+    if not company:
+        raise HTTPException(
+            status_code = 404,
+            detail = "Company not found or inactive."
+        )
+
+    if not pdf_file.filename or Path(pdf_file.filename).suffix.lower() != ".pdf":
+        raise HTTPException(
+            status_code = 400,
+            detail = "Only PDF files are allowed."
+        )
+
+    pdf_contents = pdf_file.file.read(10 * 1024 * 1024 + 1)
+
+    if len(pdf_contents) > 10 * 1024 * 1024:
+        raise HTTPException(
+            status_code = 400,
+            detail = "PDF file cannot exceed 10 MB."
+        )
+
+    if not pdf_contents.startswith(b"%PDF-"):
+        raise HTTPException(
+            status_code = 400,
+            detail = "The uploaded file is not a valid PDF."
+        )
+
+    stored_filename = f"{uuid4()}.pdf"
+    file_path = UPLOAD_DIR / stored_filename
+    file_path.write_bytes(pdf_contents)
+
+    new_policy = Policy(
+        company_id = company_id,
+        name = name,
+        description = description, 
+        file_name = pdf_file.filename,
+        file_url = str(file_path),
+        version = version,
+        status = "Draft"
+    )
+
+    db.add(new_policy)
+    db.commit()
+    db.refresh(new_policy)
+
+    return {
+        "message": "Policy created successfully.",
+        "policy_id": new_policy.id,
+        "company_id": new_policy.company_id,
+        "name": new_policy.name,
+        "version": new_policy.version,
+        "status": new_policy.status,
+        "file_name": new_policy.file_name
+        }
+
+@app.patch("/policies/{policy_id}/publish")
+def publish_policy(
+    policy_id: int, 
+    current_user: User = Depends(
+        require_roles(HR_ADMIN, HR_REP, BUSINESS_MANAGER)
+    ),
+    db: Session = Depends(get_db)
+):
+
+    policy = db.query(Policy).filter(
+        Policy.id == policy_id,
+        Policy.is_active == True
+    ).first()
+
+    if not policy:
+        raise HTTPException(
+            status_code = 404,
+            detail = "Policy not found."
+        )
+    
+    if current_user.role == BUSINESS_MANAGER:
+        manager = db.query(Employee).filter(
+            Employee.user_id == current_user.id,
+            Employee.is_active == True
+        ).first()
+
+        if not manager: 
+            raise HTTPException(
+                status_code = 404,
+                detail = "No active employee record is linked to this account."
+            )
+        if policy.company_id != manager.company_id:
+            raise HTTPException(
+                status_code = 403,
+                detail = "You can only publish policies for your own company."
+            )
+    if policy.status == "Published":
+        raise HTTPException(
+            status_code = 400, 
+            detail = "Policy is already published."
+        )
+    policy.status = "Published"
+    policy.published_at = datetime.now(timezone.utc)
+
+    db.commit()
+    db.refresh(policy)
+
+    return {
+        "message": "Policy published successfully.",
+        "policy_id": policy.id,
+        "name": policy.name,
+        "status": policy.status,
+        "published_at": policy.published_at
+    }

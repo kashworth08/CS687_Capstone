@@ -7,7 +7,8 @@ from sqlalchemy import(
     Boolean,
     DateTime,
     ForeignKey,
-    UniqueConstraint
+    UniqueConstraint,
+    String
 )
 from sqlalchemy.orm import relationship
 from backend.database import Base
@@ -44,7 +45,7 @@ class User(Base):
 
     id = Column(Integer, primary_key = True, index = True)
     email = Column(String(255), unique = True, nullable = False, index = True)
-    microsoft_id = Column(String(255), unique = True, nullable = True, index = True)
+    microsoft_id = Column(String(255), unique = True, nullable = True)
     first_name = Column(String(100), nullable = False)
     last_name = Column(String(100), nullable = False)
     role = Column(String(50), nullable = False)
@@ -90,8 +91,8 @@ class Employee(Base):
     user = relationship(
         "User", back_populates = "employee"
     )
-    acknowledgments = relationship(
-        "PolicyAcknowledgment", back_populates = "employee"
+    policy_assignments = relationship(
+        "PolicyAssignment", back_populates = "employee"
     )
 
     __table_args__ = (
@@ -148,7 +149,11 @@ class Policy(Base):
     name = Column(String(200), nullable = False)
     description = Column(String(1000))
     version = Column(String(30), nullable = False)
+    file_name = Column(String(255), nullable = True)
+    file_url = Column(String(500), nullable = True)
     effective_date = Column(DateTime(timezone = True))
+    status = Column(String(20), default = "Draft", server_default = "Draft", nullable = False)
+    published_at = Column(DateTime(timezone = True))
     is_active = Column(Boolean, default = True, nullable = False)
     created_at = Column(
         DateTime(timezone = True),
@@ -159,40 +164,61 @@ class Policy(Base):
     company = relationship(
         "Company", back_populates = "policies"
     )
-    acknowledgments = relationship(
-        "PolicyAcknowledgment", back_populates = "policy"
+    assignments = relationship(
+        "PolicyAssignment", back_populates = "policy"
+    )
+# 6. Employee policy assignments
+class PolicyAssignment(Base):
+    __tablename__ = "policy_assignments"
+
+    id = Column(Integer, primary_key = True, index = True)
+    policy_id = Column(Integer, ForeignKey("policies.id", ondelete = "CASCADE"), nullable = False)
+    employee_id = Column(Integer, ForeignKey("employees.id", ondelete = "CASCADE"), nullable = False)
+    assigned_version = Column(String(30), nullable = False)
+    assignment_source = Column(String(30), nullable = False)
+    assigned_at = Column(
+        DateTime(timezone = True),
+        default = lambda: datetime.now(timezone.utc),
+        nullable = False
+    )
+    due_date = Column(DateTime(timezone = True))
+
+    policy = relationship(
+        "Policy", back_populates = "assignments"
+        )
+    employee = relationship(
+        "Employee", back_populates = "policy_assignments"
+    )
+    acknowledgment = relationship(
+        "PolicyAcknowledgment", back_populates = "assignment", uselist = False
     )
 
-# 6. Employee policy acknoledgments
+    __table_args__ = (
+        UniqueConstraint(
+            "policy_id",
+            "employee_id",
+            "assigned_version",
+            name = "uq_policy_employee_version"
+        ),
+    )
+
+# 7. Employee policy acknoledgments
 class PolicyAcknowledgment(Base):
     __tablename__ = "policy_acknowledgments"
 
     id = Column(Integer, primary_key = True, index = True)
-    employee_id = Column(
-        Integer, ForeignKey("employees.id", ondelete = "CASCADE"),
+    assignment_id = Column(
+        Integer, ForeignKey("policy_assignments.id", ondelete = "CASCADE"),
+        unique = True,
         nullable = False
     )
-    policy_id = Column(
-        Integer, ForeignKey("policies.id", ondelete = "CASCADE"),
-        nullable = False
-    )
+    acknowledged_version = Column(String(30), nullable = False)
     acknowledged_at = Column(
         DateTime(timezone = True),
         default = lambda: datetime.now(timezone.utc), 
         nullable = False
     )
 
-    employee = relationship(
-        "Employee", back_populates = "acknowledgments"
-    )
-    policy = relationship(
-        "Policy", back_populates = "acknowledgments"
-    )
-
-    __table_args__ = (
-        UniqueConstraint(
-            "employee_id",
-            "policy_id",
-            name = "uq_employee_policy_acknowledgment"
-        ),
+    assignment = relationship(
+        "PolicyAssignment", back_populates = "acknowledgment"
     )

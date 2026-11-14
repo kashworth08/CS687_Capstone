@@ -23,4 +23,6 @@ coverage/
 
 # Operating system
 .DS_Store
-Thumbs.dg                                                               
+Thumbs.dg   
+
+uploads/

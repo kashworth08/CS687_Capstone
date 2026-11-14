@@ -8,7 +8,7 @@ from backend.models import User
 # System roles
 HR_ADMIN = "HR Administrator"
 HR_REP = "HR Representative"
-BUSINESS_MANAGER = "Manager"
+BUSINESS_MANAGER = "Business Manager"
 EMPLOYEE = "Employee"
 
 def get_current_user(
@@ -17,8 +17,34 @@ def get_current_user(
 ):
     microsoft_id = microsoft_user.get("oid")
 
+    email = (
+        microsoft_user.get("email")
+        or microsoft_user.get("preferred_username")
+    )
+
+    if not microsoft_id or not email:
+        raise HTTPException(
+            status_code = 401,
+            detail = "Microsoft account information is incomplete."
+        )
+
+    # Check if account is already linked
     user = db.query(User).filter(
         User.microsoft_id == microsoft_id
+    ).first()
+
+    if user:
+        if not user.is_active:
+            raise HTTPException(
+                status_code = 403,
+                detail = "No active HR system account found."
+            )
+
+        return user
+
+    # Find existing account with pre-created email
+    user = db.query(User).filter(
+        User.email.ilike(email.strip())
     ).first()
 
     if not user or not user.is_active:
@@ -26,6 +52,18 @@ def get_current_user(
             status_code = 403,
             detail = "No active HR system account found."
         )
+
+    # Prohibit overwriting Microsoft ID linked to other accounts
+    if user.microsoft_id and user.microsoft_id != microsoft_id:
+        raise HTTPException(
+            status_code = 403,
+            detail = "HR account is already linked to another Microsoft account."
+        )
+
+    # Link Microsoft to existing HR account
+    user.microsoft_id = microsoft_id
+    db.commit()
+    db.refresh(user)
     return user
 
 def require_roles(*allowed_roles):

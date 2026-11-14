@@ -8,6 +8,7 @@ const apiRequest = {
   ],
 };
 
+
 function App() {
   const {instance, accounts} = useMsal();
   const isAuthenticated = useIsAuthenticated();
@@ -41,6 +42,8 @@ function App() {
       }
     );
 
+    console.log("/protected status:", response.status);
+
     const profileResponse = await fetch(
       "https://redesigned-telegram-v6grgpw5vp9x2xxwq-8000.app.github.dev/me",
       {
@@ -50,19 +53,21 @@ function App() {
       }
     );
 
+    console.log("/me status:", profileResponse.status);
+
     const profile = await profileResponse.json();
 
     if (!profileResponse.ok) {
       throw new Error(profile.detail || "Profile lookup failed.");
     }
 
+    console.log("My Profile:", profile);
+
     setBackendMessage(
       `Profile loaded! ${profile.first_name} ${profile.last_name} | Role: ${profile.role}`
     );
-
-    console.log("My Profile:", profile);
-
-    const hrResponse = await fetch(
+    if (profile.role === "HR Administrator"){
+      const hrResponse = await fetch(
       "https://redesigned-telegram-v6grgpw5vp9x2xxwq-8000.app.github.dev/hr-representatives",
      {
       headers: {
@@ -71,6 +76,8 @@ function App() {
      }
     );
 
+    console.log("/hr-representatives status:", hrResponse.status);
+
     const representatives = await hrResponse.json();
 
     if (!hrResponse.ok) {
@@ -78,8 +85,9 @@ function App() {
     }
 
     console.log("HR Representatives:", representatives);
-
-    const companyResponse = await fetch(
+    }
+    if (profile.role === "HR Administrator" || profile.role === "HR Representative") {
+      const companyResponse = await fetch(
       "https://redesigned-telegram-v6grgpw5vp9x2xxwq-8000.app.github.dev/companies",
      {
       headers: {
@@ -88,6 +96,8 @@ function App() {
      }
     );
 
+    console.log("/companies stauts:", companyResponse.status);
+
     const companies = await companyResponse.json();
 
     if (!companyResponse.ok) {
@@ -95,21 +105,25 @@ function App() {
     }
 
     console.log("Companies:", companies);
+    }
 
-    const myCompanyResponse = await fetch(
+    if (profile.role === "Business Manager") {
+      const myCompanyResponse = await fetch(
       "https://redesigned-telegram-v6grgpw5vp9x2xxwq-8000.app.github.dev/my-company",
-     {
-      headers: {
-        Authorization: `Bearer ${tokenResponse.accessToken}`,
-      },
-     }
+      {
+        headers: {
+          Authorization: `Bearer ${tokenResponse.accessToken}`,
+        },
+      }
     );
 
-    const myCompany = await myCompanyResponse.json();
+      console.log("/my-company status:", myCompanyResponse.status);
 
-    console.log("My Company:", myCompany);
+      const myCompany = await myCompanyResponse.json();
 
-    const employeeResponse = await fetch(
+      console.log("My Company:", myCompany);
+
+      const employeeResponse = await fetch(
       "https://redesigned-telegram-v6grgpw5vp9x2xxwq-8000.app.github.dev/my-company/employees",
       {
         headers: {
@@ -117,10 +131,12 @@ function App() {
         },
       }
     );
+      console.log("/my-company/employees status:", employeeResponse.status);
     
-    const employees = await employeeResponse.json();
+      const employees = await employeeResponse.json();
 
-    console.log("Company Employees:", employees)
+      console.log("Company Employees:", employees)
+    }
 
     const data = await response.json();
 
