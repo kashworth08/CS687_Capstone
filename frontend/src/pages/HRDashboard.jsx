@@ -24,6 +24,7 @@ function HRDashboard() {
     const [deleteMessage, setDeleteMessage] = useState("");
     const [publishMessage, setPublishMessage] = useState("");
     const [assignmentMessage, setAssignmentMessage] = useState("");
+    const [policyStatus, setPolicyStatus] = useState([]);
 
     useEffect(() => {
         const loadPolicies = async () => {
@@ -39,6 +40,10 @@ function HRDashboard() {
                     ],
                     account: account
                 });
+
+                const headers = {
+                    Authorization: `Bearer ${tokenResponse.accessToken}`
+                };
 
                 const response = await fetch(
                     "https://redesigned-telegram-v6grgpw5vp9x2xxwq-8000.app.github.dev/policies",
@@ -56,6 +61,19 @@ function HRDashboard() {
                 }
 
                 setPolicies(policyData);
+
+                const statusResponse = await fetch(
+                    "https://redesigned-telegram-v6grgpw5vp9x2xxwq-8000.app.github.dev/my-company/policy-status",
+                    {headers}
+                );
+
+                const statusData = await statusResponse.json();
+
+                if (!statusResponse.ok) {
+                    throw new Error(statusData.detail || "Unable to load policy acknowledgment status.");
+                }
+
+                setPolicyStatus(statusData);
 
                 const companyResponse = await fetch(
                     "https://redesigned-telegram-v6grgpw5vp9x2xxwq-8000.app.github.dev/companies",
@@ -329,7 +347,7 @@ function HRDashboard() {
                     HR Dashboard
                 </h2>
                 <p>
-                    Manage client comapnies, publish policies, and track employee acknowledgments.
+                    Manage client companies, publish policies, and track employee acknowledgments.
                 </p>
             </section>
 
@@ -532,6 +550,57 @@ function HRDashboard() {
                         </>
                 )}
             </section>
+
+            <section className = "policy-status-selection">
+                <h2>
+                    Policy Acknowledgment Status
+                </h2>
+
+                {isLoading && <p>
+                    Loading acknowledgment status...</p>}
+
+                {!isLoading && policyStatus.length === 0 && (
+                    <p>
+                        No policy assignments found.
+                    </p>
+                )}
+
+                {!isLoading && policyStatus.length >0 && (
+                    <div>
+                        {policyStatus.map((item) => (
+                            <article key = {item.assignment_id} className = "policy-status-card">
+                                <h3>
+                                    {item.policy_name}
+                                </h3>
+                                <p>
+                                    Employee: {item.employee_name} {item.employee_last_name}
+                                </p>
+                                <p>
+                                    Version: {item.version}
+                                </p>
+                                <p> 
+                                    Status: {item.acknowledged ? "Acknowledged" : "Pending"}
+                                </p>
+                                <p>
+                                    Assigned: {item.assigned_at ? new
+                                    Date(item.assigned_at).toLocaleDateString() : "N/A"}
+                                </p>
+                                {item.due_date && (
+                                    <p>
+                                        Due: {new Date(item.due_date).toLocaleDateString()}
+                                    </p>
+                                )}
+                                {item.acknowledged_at && (
+                                    <p>
+                                        Acknowledged: {new Date(item.acknowledged_at).toLocaleString()}
+                                    </p>
+                                )}
+                            </article>
+                        ))}
+                    </div>
+                )}
+            </section>
+
             {deleteMessage && <p>
                 {deleteMessage}
                 </p>}

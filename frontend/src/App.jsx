@@ -7,6 +7,7 @@ import LoginPage from "./pages/LoginPage";
 import HRDashboard from "./pages/HRDashboard";
 import EmployeeDashboard from "./pages/EmployeeDashboard";
 import ManagerDashboard from "./pages/ManagerDashboard";
+import "./App.css";
 
 const apiRequest = {
   scopes: [

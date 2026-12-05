@@ -1,6 +1,7 @@
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Form, Body
 from backend.auth import verify_microsoft_token
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 
 from sqlalchemy.orm import Session
 from backend.database import get_db
@@ -623,6 +624,53 @@ def get_my_policies(
         }
         for assignment in assignments
     ]
+
+@app.get("/my-policies/{assignment_id}/document")
+def get_my_policy_document(
+    assignment_id: int,
+    current_user: User = Depends(require_roles(EMPLOYEE)),
+    db: Session = Depends(get_db)
+):
+    employee = db.query(Employee).filter(
+        Employee.user_id == current_user.id,
+        Employee.is_active == True
+    ).first()
+
+    if not employee:
+        raise HTTPException(
+            status_code = 404,
+            detail = "No active employee record is linked to this account."
+        )
+
+    assignment = db.query(PolicyAssignment).join(
+        Policy,
+        PolicyAssignment.policy_id == Policy.id
+    ).filter(
+        PolicyAssignment.id == assignment_id,
+        PolicyAssignment.employee_id == employee.id, 
+        Policy.is_active == True,
+        Policy.status == "Published"
+    ).first()
+
+    if not assignment:
+        raise HTTPException(
+            status_code = 404,
+            detail = "Assigned policy not found."
+        )
+
+    file_path = Path(assignment.policy.file_url)
+
+    if not file_path.is_file():
+        raise HTTPException(
+            status_code = 404,
+            detail = "Policy document not found."
+        )
+
+    return FileResponse(
+        path = file_path,
+        filename = assignment.policy.file_name,
+        media_type = "application/pdf"
+    )
 
 @app.post("/my-policies/{assignment_id}/acknowledge")
 def acknowledge_policy(
